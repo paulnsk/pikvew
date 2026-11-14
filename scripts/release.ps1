@@ -13,7 +13,7 @@ try {
     $config.Project.PropertyGroup.BuildFloor = '0'
     $config.Save((Join-Path $repository 'Version.props'))
     & (Join-Path $PSScriptRoot 'publish.ps1') -NoToolsCopy
-    $executable = Join-Path $repository 'artifacts/release/win-x64/Pikvew.exe'
+    $executable = Join-Path $repository 'publish/Pikvew.exe'
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($executable).ProductVersion
     if ($version -notmatch "^$major\.$minor\.\d+$") { throw 'Published executable has an unexpected version.' }
     & python (Join-Path $PSScriptRoot 'audit-bundle.py') $executable | Set-Content -LiteralPath 'artifacts/release-bundle.json' -Encoding UTF8

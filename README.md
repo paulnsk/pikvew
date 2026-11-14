@@ -25,4 +25,4 @@ A Windows 10/11 image browser and viewer with GIF/WebP playback, seeking, zoom a
 | Del / Ctrl+Del | Recycle / permanent deletion, with confirmation |
 | Ctrl+C | Copy files; copy selected rows inside metadata panel |
 
-Move to the bottom/right edge for controls/metadata. Run without arguments for the browser, or pass an image path. `publish.bat` builds the EXE; `test.bat` runs tests; `release.bat` publishes a GitHub release.
+Move to the bottom/right edge for controls/metadata. Run without arguments for the browser, or pass an image path. `publish.bat` deploys to `C:\tools` when present; otherwise keeps `publish\Pikvew.exe`. `test.bat` runs tests; `release.bat` publishes a GitHub release.

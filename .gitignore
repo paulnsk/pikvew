@@ -5,6 +5,7 @@
 *.user
 *.suo
 artifacts/
+/publish/
 TestResults/
 *.binlog
 __pycache__/

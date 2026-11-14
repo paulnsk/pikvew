@@ -1,4 +1,4 @@
-param([string]$Output = 'artifacts/release/win-x64', [bool]$Compress = $true, [switch]$NoToolsCopy)
+param([string]$Output = 'publish', [bool]$Compress = $true, [switch]$NoToolsCopy)
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Push-Location $repository
@@ -10,6 +10,9 @@ try {
     if (!(Test-Path -LiteralPath $executable)) { throw 'Pikvew.exe was not published.' }
     if (!$NoToolsCopy -and (Test-Path -LiteralPath 'C:\tools' -PathType Container)) {
         Copy-Item -LiteralPath $executable -Destination 'C:\tools\Pikvew.exe' -Force
+        Remove-Item -LiteralPath $executable -Force
+        Write-Host 'Published: C:\tools\Pikvew.exe (temporary EXE removed).'
+    } else {
+        Write-Host "Published: $executable"
     }
-    Write-Host "Published: $executable"
 } finally { Pop-Location }

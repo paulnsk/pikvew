@@ -1,8 +1,18 @@
 # Pikvew — состояние и требования
 
-Обновлено: 2026-11-04. Репозиторий: O:\STUDIO3\Repos\paulnsk\pikvew.
+Обновлено: 2026-11-14. Репозиторий: O:\STUDIO3\Repos\paulnsk\pikvew.
 
 ## Текущее состояние
+
+- 2026-11-14: publish.bat/scripts/publish.ps1 публикуют в корневую publish/ (gitignored).
+  После успешного Copy-Item в C:\tools удаляется только исходный publish/Pikvew.exe.
+  Если C:\tools нет или копирование завершилось ошибкой, исходный EXE сохраняется.
+  -NoToolsCopy сохраняет EXE для release/bench; release.ps1 обновлён на publish/Pikvew.exe.
+  Цвета success/error в батнике сохранены; проверка существования EXE в нём удалена,
+  поскольку helper проверяет файл до копирования, а после успешного deploy удаляет его.
+  Проверены 5 сценариев с имитацией dotnet/copy в TEMP: copy+cleanup, no-tools,
+  copy-failure, NoToolsCopy, publish-failure; PowerShell syntax и default output тоже.
+  Настоящую сборку и запись в C:\tools для этой правки не запускали. Новый релиз не нужен.
 
 - **Пакет 0.2.1 завершён и опубликован.**
   https://github.com/paulnsk/pikvew/releases/tag/v0.2.1
