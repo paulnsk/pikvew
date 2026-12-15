@@ -10,6 +10,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.md" />
+    <PackageReference Include="TurboJpeg.Wrapper.Native.win-x64" Version="3.2.1.4" />
     <PackageReference Include="AnimatedImage" Version="2.1.4" />
     <PackageReference Include="Magick.NET-Q8-x64" Version="15.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />

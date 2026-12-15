@@ -112,6 +112,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             await LoadImageAsync(files[next].Path);
     }
 
+    public async Task OpenSavedAsync(string path)
+    {
+        var previous = Playback.Document;
+        await Browser.OpenDirectoryAsync(Path.GetDirectoryName(path)!);
+        if (!IsViewing || Playback.Document != previous) return;
+        // The folder refresh assigns the new file stamp to the old document.
+        // Discard it before LoadImageAsync can retain stale pixels under that stamp.
+        _documentStamp = null;
+        _preloader.KeepOnly([]);
+        await LoadImageAsync(path);
+    }
+
     public async Task LoadImageAsync(string path)
     {
         _load?.Cancel();

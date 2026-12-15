@@ -258,7 +258,42 @@ public sealed class UiSmokeTests
                 Assert.Equal(permanent ? 64 : 46, iconWidth);
             }
 
+            var save = (Button)window.FindName("SaveRotationButton");
+            var still = Path.Combine(directory, "rotate.jpg");
+            using (var photo = new MagickImage(MagickColors.Red, 64, 48)) photo.Write(still);
+            await model.ShowImageAsync(still);
+            Assert.False(save.IsVisible);
+            canvas.Rotate(1);
+            Assert.True(save.IsVisible);
+            canvas.Rotate(-1);
+            Assert.False(save.IsVisible);
+            canvas.Rotate(1);
+            Assert.True(save.IsVisible);
+            var confirmed = false;
+            var originalDocument = playback.Document;
+            var saving = (Task)typeof(MainWindow).GetMethod("SaveRotationAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window, null)!;
+            var confirmSave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+            confirmSave.Tick += (_, _) =>
+            {
+                if (window.OwnedWindows.Cast<Window>().FirstOrDefault(w => w.Title == "Save rotated image") is not { } dialog) return;
+                confirmed = true;
+                confirmSave.Stop();
+                var actions = ((StackPanel)dialog.Content).Children.OfType<StackPanel>().Last();
+                actions.Children.OfType<Button>().Single(b => b.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            };
+            confirmSave.Start();
+            try { await saving; }
+            finally { confirmSave.Stop(); }
+            Assert.True(confirmed, $"Dialog missing, turns={canvas.QuarterTurns} viewing={model.IsViewing} save={save.Visibility}");
+            using (var saved = new MagickImage(still)) Assert.Equal(48u, saved.Width);
+            Assert.NotSame(originalDocument, playback.Document);
+            Assert.Equal(48, playback.Document!.Width);
+            Assert.False(save.IsVisible);
             await model.ShowImageAsync(path);
+            canvas.Rotate(1);
+            Assert.False(save.IsVisible);
+            canvas.Rotate(-1);
+            File.Delete(still);
             window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.I) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
             await Task.Delay(100);
             var metadataPanel = (FrameworkElement)window.FindName("MetadataPanel");

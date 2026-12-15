@@ -16,6 +16,8 @@ public sealed class ImageViewport : FrameworkElement
     private bool _panned;
     private bool _expandedOnPress;
     private int _quarterTurns;
+    public int QuarterTurns => _quarterTurns;
+    public event Action? RotationChanged;
     private int _fitMode = 1; // 0: manual, 1: initial fit without enlargement, 2: explicit fit.
     private static readonly Brush Checker = CreateChecker();
     public event Action<double>? ScaleChanged;
@@ -100,6 +102,7 @@ public sealed class ImageViewport : FrameworkElement
         var scale = Scale;
         var fitMode = _fitMode;
         _quarterTurns = ((_quarterTurns + quarterTurns) % 4 + 4) % 4;
+        RotationChanged?.Invoke();
         var sideways = _quarterTurns % 2 != 0;
         _viewport.SetImage(sideways ? _source.PixelHeight : _source.PixelWidth, sideways ? _source.PixelWidth : _source.PixelHeight);
         if (fitMode == 0) _viewport.Zoom(scale, _viewport.Width / 2, _viewport.Height / 2);

@@ -16,6 +16,7 @@ A Windows 10/11 image browser and viewer with GIF/WebP playback, seeking, zoom a
 | Click enlarged image | Fit, unless dragged |
 | Arrows / drag | Pan |
 | Ctrl+Left / Right | Rotate 90 degrees |
+| Ctrl+S | Save rotation or save a copy. For partial JPEG blocks, choose quality, crop or EXIF only. |
 | Ctrl+arrows in browser | Navigate folder tree without moving focus |
 | Arrows / typing in browser | Navigate / find a name prefix in the pane under the mouse (otherwise focused pane) |
 | F2 / two slow clicks on a name | Rename a file or folder in place; Enter saves, Esc cancels |

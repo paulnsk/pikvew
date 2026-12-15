@@ -17,6 +17,7 @@ public sealed class ImageDocument : IAsyncDisposable
     public AnimationTimeline Timeline { get; }
     public bool IsAnimated => _renderer is not null && Timeline.Count > 1;
     public string? Notice { get; }
+    public bool CanSaveRotation { get; internal init; }
 
     internal ImageDocument(BitmapSource firstFrame, IAnimationDecoder? renderer = null, string? notice = null, BitmapSource? preview = null)
     {

@@ -196,6 +196,11 @@
             <Button DockPanel.Dock="Left" Click="OnRotateRight" Style="{StaticResource ToolbarButton}" ToolTip="Rotate clockwise (Ctrl+Right)" AutomationProperties.Name="Rotate clockwise">
               <Path Data="M15,6 A7,7 0 1 0 17,12 M15,1 V6 H10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" />
             </Button>
+            <Button x:Name="SaveRotationButton" DockPanel.Dock="Left" Click="OnSaveRotation" Visibility="Collapsed"
+                    Style="{StaticResource ToolbarButton}" ToolTip="Save rotated image (Ctrl+S)" AutomationProperties.Name="Save rotated image">
+              <Path Fill="#EE705C" Width="18" Height="18" Stretch="Uniform"
+                    Data="F0 M2,0 H15 L20,5 V18 Q20,20 18,20 H2 Q0,20 0,18 V2 Q0,0 2,0 Z M4,0 V7 H14 V0 Z M10,1 H12 V6 H10 Z M4,19 V11 H16 V19 Z M6,13 H14 V14 H6 Z M6,16 H12 V17 H6 Z" />
+            </Button>
             <Button x:Name="FullscreenButton" DockPanel.Dock="Right" Click="OnFullscreen" Style="{StaticResource ToolbarButton}" ToolTip="Fullscreen (Ctrl+Enter / middle click)" AutomationProperties.Name="Fullscreen">
               <Path x:Name="FullscreenGlyph" Data="M1,7V1H7 M13,1H19V7 M19,13V19H13 M7,19H1V13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" Width="18" Height="18" Stretch="Uniform" />
             </Button>

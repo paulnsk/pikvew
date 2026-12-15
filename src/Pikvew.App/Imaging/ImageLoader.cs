@@ -104,10 +104,13 @@ public sealed class ImageLoader
         token.ThrowIfCancellationRequested();
         image.AutoOrient();
         NormalizeColor(image);
-        return new ImageDocument(ToBitmap(image), notice: notice);
+        return new ImageDocument(ToBitmap(image), notice: notice)
+        {
+            CanSaveRotation = RotationEdit.Supports(path) && RotationEdit.SupportsData(bytes, image)
+        };
     }
 
-    private static bool HasPngAnimation(byte[] bytes)
+    internal static bool HasPngAnimation(byte[] bytes)
     {
         for (long offset = 8; offset + 12 <= bytes.Length;)
         {
@@ -136,7 +139,10 @@ public sealed class ImageLoader
             preview = new CachedBitmap(new TransformedBitmap(bitmap, new ScaleTransform(scale, scale)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             preview.Freeze();
         }
-        return new ImageDocument(bitmap, preview: preview);
+        return new ImageDocument(bitmap, preview: preview)
+        {
+            CanSaveRotation = bytes.Length > 24 && bytes[24] <= 8 && bytes[0] == 137 && bytes.AsSpan(1, 3).SequenceEqual("PNG"u8)
+        };
     }
 
     internal static MagickReadSettings ReadSettings(string path, byte[]? bytes = null)
@@ -158,7 +164,7 @@ public sealed class ImageLoader
         return settings;
     }
 
-    private static bool HasWebpAnimation(byte[] bytes)
+    internal static bool HasWebpAnimation(byte[] bytes)
     {
         // VP8X extended-header animation bit; libwebp is still responsible for actual validation.
         return bytes.Length > 20 && bytes.AsSpan(12, 4).SequenceEqual("VP8X"u8) && (bytes[20] & 2) != 0;

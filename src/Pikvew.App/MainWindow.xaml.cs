@@ -50,6 +50,7 @@ public partial class MainWindow
         DataContext = model;
         _placement = new WindowPlacement(this, settings);
         InitializeOverlays();
+        ImageCanvas.RotationChanged += UpdateSaveButton;
         TreeColumn.Width = new GridLength(settings.TreeWidth);
         _browserOffset = settings.BrowserOffset;
         ImageCanvas.Transparency = settings.Transparency;
@@ -158,6 +159,7 @@ public partial class MainWindow
     {
         MetadataImageChanged();
         ImageCanvas.SetImage(_model.Playback.Document?.FirstFrame, true, _model.Playback.Document?.PreviewFrame);
+        UpdateSaveButton();
         if (_model.IsViewing) ImageCanvas.Focus();
     }
 
@@ -197,6 +199,7 @@ public partial class MainWindow
             && !_browserSelection.Contains(_model.CurrentPath, StringComparer.OrdinalIgnoreCase);
         if (movedFromSelection) _browserSelection = [_model.CurrentPath];
         if (_placement.IsFullscreen) _placement.SetFullscreen(false);
+        if (ImageCanvas.QuarterTurns != 0) ImageCanvas.Rotate(-ImageCanvas.QuarterTurns);
         _model.ShowBrowser();
         UpdateToolbarLayout();
         RestoreBrowserSelection();
@@ -272,6 +275,12 @@ public partial class MainWindow
             return;
         }
         if (_model.IsViewing && e.Key == Key.I && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; OnInfo(this, e); return; }
+        if (_model.IsViewing && ctrl && e.Key == Key.S)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) await RunAsync(SaveRotationAsync);
+            return;
+        }
         if (MetadataPanel.IsKeyboardFocusWithin) return;
         if (!_model.IsViewing && e.Key == Key.F2) { e.Handled = true; await RunAsync(BeginRenameAsync); return; }
         if (!_model.IsViewing && e.Key == Key.Back)
