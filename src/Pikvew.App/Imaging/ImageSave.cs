@@ -13,11 +13,13 @@ public interface IImageEdit
 public sealed class RotationEdit : IImageEdit
 {
     private readonly byte[] _source;
+    private readonly ReadOnlyMemory<byte> _trailer;
     private readonly int _turns;
     private readonly JpegRotation? _jpeg;
     private readonly int _width, _height;
     public SaveMode Mode { get; set; }
     public int Quality { get; set; } = 100;
+    public bool SeparateCopyOnly { get; }
     public bool NeedsChoice => _jpeg is { Perfect: false };
     public bool CanTrim => _jpeg?.CanTrim == true;
     public int TrimRight => _jpeg?.TrimRight ?? 0;
@@ -26,13 +28,8 @@ public sealed class RotationEdit : IImageEdit
     public static bool Supports(string path) => Path.GetExtension(path).ToLowerInvariant() is
         ".jpg" or ".jpeg" or ".jpe" or ".jfif" or ".png" or ".webp" or ".bmp";
 
-    internal static bool SupportsData(byte[] data, MagickImage image)
+    internal static bool SupportsData(MagickImage image)
     {
-        if (data is [0xff, 0xd8, ..])
-        {
-            // Avoid losing trailing video or breaking offsets in multi-picture phone photos.
-            return data is [.., 0xff, 0xd9] && data.AsSpan(0, Math.Min(data.Length, 262144)).IndexOf("MPF\0"u8) < 0;
-        }
         return image.Format is MagickFormat.Png or MagickFormat.WebP or MagickFormat.Bmp or MagickFormat.Bmp3
             && image.Depth <= 8 && image.Orientation <= ImageMagick.Orientation.TopLeft;
     }
@@ -44,8 +41,11 @@ public sealed class RotationEdit : IImageEdit
         _turns = turns;
         if (source is [0xff, 0xd8, ..])
         {
-            if (source is not [.., 0xff, 0xd9]) throw new NotSupportedException("JPEG contains additional data or is incomplete.");
-            _jpeg = JpegRotation.Plan(source, turns);
+            var end = JpegMetadata.EndOfImage(source);
+            _source = end == source.Length ? source : source[..end];
+            SeparateCopyOnly = JpegMetadata.HasPictureIndex(_source);
+            if (!SeparateCopyOnly) _trailer = source.AsMemory(end);
+            _jpeg = JpegRotation.Plan(_source, turns);
             Mode = NeedsChoice ? SaveMode.Reencode : SaveMode.Lossless;
             (_width, _height) = (_jpeg.Width, _jpeg.Height);
             return;
@@ -62,7 +62,11 @@ public sealed class RotationEdit : IImageEdit
 
     public byte[] Render()
     {
-        if (_jpeg is not null) return _jpeg.Apply(_source, Mode, Quality);
+        if (_jpeg is not null)
+        {
+            var primary = _jpeg.Apply(_source, Mode, Quality);
+            return _trailer.IsEmpty ? primary : [.. primary, .. _trailer.Span];
+        }
         using var image = new MagickImage(_source);
         image.Rotate(90 * _turns);
         image.ResetPage();

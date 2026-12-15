@@ -6,13 +6,38 @@ namespace Pikvew.App.Imaging;
 
 internal static class JpegMetadata
 {
+    // A thumbnail can have its own EOI and a motion photo can contain several more.
+    // Skip length-delimited markers and entropy-coded data, including progressive scans.
+    internal static int EndOfImage(ReadOnlySpan<byte> data)
+    {
+        var pos = 2;
+        while (pos < data.Length)
+        {
+            var prefix = data[pos..].IndexOf((byte)255);
+            if (prefix < 0) break;
+            pos += prefix + 1;
+            while (pos < data.Length && data[pos] == 255) pos++;
+            if (pos == data.Length) break;
+            var marker = data[pos++];
+            if (marker == 0xd9) return pos;
+            if (marker is 0 or 1 or >= 0xd0 and <= 0xd7) continue;
+            if (pos + 2 > data.Length) break;
+            int size = BinaryPrimitives.ReadUInt16BigEndian(data[pos..]);
+            if (size < 2 || size > data.Length - pos) break;
+            pos += size;
+        }
+        throw new InvalidDataException("Incomplete JPEG scan.");
+    }
+
     // Keep original application markers (ICC, EXIF, XMP, comments) even when the encoder strips them.
     private static IEnumerable<(int Marker, ArraySegment<byte> Bytes)> Segments(byte[] data)
     {
         for (var start = 2; start < data.Length;)
         {
             var pos = start;
-            if (data[pos++] != 255) throw new InvalidDataException("Invalid JPEG marker.");
+            while (pos < data.Length && data[pos] != 255) pos++;
+            if (pos == data.Length) break;
+            pos++;
             while (data[pos] == 255) pos++;
             int marker = data[pos++];
             if (marker == 0xda) { yield return (marker, new(data, start, data.Length - start)); yield break; }
@@ -23,6 +48,9 @@ internal static class JpegMetadata
         }
         throw new InvalidDataException("Missing JPEG scan.");
     }
+
+    internal static bool HasPictureIndex(byte[] data) => Segments(data).Any(s =>
+        s.Marker == 0xe2 && s.Bytes.AsSpan(4).StartsWith("MPF\0"u8));
 
     private static bool Metadata(int marker) => marker is >= 0xe0 and <= 0xef or 0xfe;
 
@@ -44,12 +72,13 @@ internal static class JpegMetadata
             else if (marker == 0xe1 && payload.StartsWith("http://ns.adobe.com/xap/1.0/\0"u8))
             {
                 var xmp = Encoding.UTF8.GetString(payload);
+                if (HasPictureIndex(source) && (xmp.Contains("GainMap") || xmp.Contains("Container:Directory"))) continue;
                 var updated = Regex.Replace(xmp, @"(tiff:Orientation(?:\s*=\s*[""']|>))[1-8]", m => m.Groups[1].Value + tag);
                 output.Write(segment.AsSpan(0, 4));
                 output.Write(Encoding.UTF8.GetBytes(updated));
             }
             else if (marker == 0xe2 && payload.StartsWith("MPF\0"u8))
-                throw new NotSupportedException("Multi-picture JPEG files cannot be safely rewritten.");
+                continue; // Only the primary picture is exported to a separate standard JPEG.
             else output.Write(segment.AsSpan());
         }
         if (!hasExif && tag != 1)

@@ -106,7 +106,7 @@ public sealed class ImageLoader
         NormalizeColor(image);
         return new ImageDocument(ToBitmap(image), notice: notice)
         {
-            CanSaveRotation = RotationEdit.Supports(path) && RotationEdit.SupportsData(bytes, image)
+            CanSaveRotation = bytes is [0xff, 0xd8, ..] || RotationEdit.Supports(path) && RotationEdit.SupportsData(image)
         };
     }
 

@@ -74,6 +74,53 @@ public sealed class RotationTests
     }
 
     [Fact]
+    public void MultiPictureExportProducesStandaloneJpegWithoutStaleIndex()
+    {
+        var main = Photo(64, 48);
+        byte[] source = [255, 216, 255, 226, 0, 6, .. "MPF\0"u8, .. main.AsSpan(2), .. Photo(32, 16)];
+        var edit = new RotationEdit(source, 1);
+        Assert.True(edit.SeparateCopyOnly);
+        var result = edit.Render();
+        edit.Verify(result);
+        Assert.Equal(-1, result.AsSpan().IndexOf("MPF\0"u8));
+        using var image = new MagickImage(result);
+        Assert.Equal(48u, image.Width);
+    }
+
+    [Fact]
+    public async Task JpegTrailerDoesNotHideSaveOrLosePhoneData()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.jpg");
+        byte[] trailer = [.. "extra data"u8, 255, 217];
+        try
+        {
+            var bytes = Photo(64, 48).Concat(trailer).ToArray();
+            await File.WriteAllBytesAsync(path, bytes);
+            await using var document = await new ImageLoader().LoadAsync(path, default);
+            Assert.True(document.CanSaveRotation);
+            var edit = new RotationEdit(bytes, 1);
+            var result = edit.Render();
+            edit.Verify(result);
+            Assert.True(result.AsSpan().EndsWith(trailer));
+            if (Environment.GetEnvironmentVariable("PIKVEW_CHECK_LAST_JPEG") == "1")
+            {
+                var last = (string)Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Pikvew", "LastFile", "")!;
+                var original = await File.ReadAllBytesAsync(last);
+                await using var actual = await new ImageLoader().LoadAsync(last, default);
+                Assert.True(actual.CanSaveRotation);
+                foreach (var turns in new[] { 1, 2, 3 })
+                {
+                    var rotation = new RotationEdit(original, turns);
+                    var output = rotation.Render();
+                    rotation.Verify(output);
+                    Assert.True(output.AsSpan().EndsWith(original.AsSpan(original.AsSpan().LastIndexOf(new byte[] { 255, 217 }) + 2)));
+                }
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void EmbeddedExifThumbnailIsPhysicallyRotated()
     {
         using var main = new MagickImage(MagickColors.Red, 64, 48);

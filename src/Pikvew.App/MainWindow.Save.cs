@@ -65,6 +65,9 @@ public partial class MainWindow
         };
         panel.Children.Add(new TextBlock { Text = Path.GetFileName(path), FontWeight = FontWeights.SemiBold,
             FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = path });
+        if (edit.SeparateCopyOnly)
+            panel.Children.Add(new TextBlock { Text = "This JPEG contains multiple images. Save the rotated main photo as a separate JPEG. The original keeps all additional images.",
+                Margin = new Thickness(0, 10, 0, 4), TextWrapping = TextWrapping.Wrap });
         if (edit.NeedsChoice)
         {
             panel.Children.Add(new TextBlock { Text = "A lossless JPEG rotation would cut off edge pixels.",
@@ -98,7 +101,8 @@ public partial class MainWindow
         panel.Children.Add(buttons);
         var overwrite = new Button { Content = "Overwrite", IsDefault = true, ToolTip = "Overwrite (Enter)" };
         var saveAs = new Button { Content = "Save as…", Margin = new Thickness(8, 0, 8, 0) };
-        buttons.Children.Add(overwrite);
+        if (edit.SeparateCopyOnly) saveAs.IsDefault = true;
+        else buttons.Children.Add(overwrite);
         buttons.Children.Add(saveAs);
         buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true, ToolTip = "Cancel (Esc)" });
         string? destination = null;
@@ -110,6 +114,12 @@ public partial class MainWindow
                 Filter = $"Image (*{ext})|*{ext}", FileName = Path.GetFileNameWithoutExtension(path) + "_rotated" + ext };
             picker.FileOk += (_, args) =>
             {
+                if (edit.SeparateCopyOnly && string.Equals(picker.FileName, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    args.Cancel = true;
+                    MessageBox.Show(dialog, "Choose a different file to keep all original images.", dialog.Title);
+                    return;
+                }
                 if (string.Equals(Path.GetExtension(picker.FileName), ext, StringComparison.OrdinalIgnoreCase)) return;
                 args.Cancel = true;
                 MessageBox.Show(dialog, $"Use the original {ext} extension.", dialog.Title);
@@ -118,7 +128,7 @@ public partial class MainWindow
             destination = picker.FileName;
             dialog.DialogResult = true;
         };
-        dialog.Loaded += (_, _) => overwrite.Focus();
+        dialog.Loaded += (_, _) => (edit.SeparateCopyOnly ? saveAs : overwrite).Focus();
         return dialog.ShowDialog() == true ? destination : null;
     }
 }
