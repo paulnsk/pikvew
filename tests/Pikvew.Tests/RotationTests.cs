@@ -111,25 +111,34 @@ public sealed class RotationTests
                 foreach (var turns in new[] { 1, 2, 3 })
                 {
                     var rotation = new RotationEdit(original, turns);
-                    var output = rotation.Render();
-                    rotation.Verify(output);
-                    Assert.True(output.AsSpan().EndsWith(original.AsSpan(original.AsSpan().LastIndexOf(new byte[] { 255, 217 }) + 2)));
+                    foreach (var mode in rotation.NeedsChoice ? new[] { SaveMode.Trim, SaveMode.Reencode, SaveMode.Orientation } : new[] { SaveMode.Lossless })
+                    {
+                        if (mode == SaveMode.Trim && !rotation.CanTrim) continue;
+                        rotation.Mode = mode;
+                        var output = rotation.Render();
+                        rotation.Verify(output);
+                        Assert.True(output.AsSpan().EndsWith(original.AsSpan(original.AsSpan().LastIndexOf(new byte[] { 255, 217 }) + 2)));
+                    }
                 }
             }
         }
         finally { File.Delete(path); }
     }
 
-    [Fact]
-    public void EmbeddedExifThumbnailIsPhysicallyRotated()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EmbeddedExifThumbnailIsPhysicallyRotated(bool fullExif)
     {
-        using var main = new MagickImage(MagickColors.Red, 64, 48);
+        using var main = new MagickImage(MagickColors.Red, 64, fullExif ? 47u : 48u);
+        main.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:0");
         var photo = main.ToByteArray(MagickFormat.Jpeg);
         var preview = Photo(32, 16);
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(new byte[] { 255, 216, 255, 225 });
-        var size = 8 + 44 + preview.Length;
+        var padding = fullExif ? ushort.MaxValue - 8 - 44 - preview.Length : 0;
+        var size = 8 + 44 + padding + preview.Length;
         writer.Write((byte)(size >> 8));
         writer.Write((byte)size);
         writer.Write("Exif\0\0"u8);
@@ -139,7 +148,7 @@ public sealed class RotationTests
         writer.Write((ushort)0);
         writer.Write(14);
         writer.Write((ushort)2);
-        foreach (var (tag, value) in new[] { (513, 44), (514, preview.Length) })
+        foreach (var (tag, value) in new[] { (513, 44 + padding), (514, preview.Length) })
         {
             writer.Write((ushort)tag);
             writer.Write((ushort)4);
@@ -147,16 +156,18 @@ public sealed class RotationTests
             writer.Write(value);
         }
         writer.Write(0);
+        writer.Write(new byte[padding]);
         writer.Write(preview);
         writer.Write(photo.AsSpan(2));
         var edit = new RotationEdit(stream.ToArray(), 1);
+        if (fullExif) edit.Mode = SaveMode.Trim;
         var result = edit.Render();
         edit.Verify(result);
         var tiff = result.AsSpan().IndexOf("Exif\0\0"u8) + 6;
         var start = BitConverter.ToInt32(result, tiff + 24);
         var length = BitConverter.ToInt32(result, tiff + 36);
         using var rotated = new MagickImage(result.AsSpan(tiff + start, length).ToArray());
-        Assert.Equal(16u, rotated.Width);
+        Assert.Equal(fullExif ? 10u : 16u, rotated.Width);
         Assert.Equal(32u, rotated.Height);
     }
 

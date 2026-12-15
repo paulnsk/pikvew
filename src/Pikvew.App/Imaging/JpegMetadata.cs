@@ -93,7 +93,9 @@ internal static class JpegMetadata
 
     private static void WriteExif(Stream output, byte[] tiff)
     {
-        var size = checked((ushort)(tiff.Length + 8));
+        if (tiff.Length > ushort.MaxValue - 8)
+            throw new InvalidDataException("The updated metadata exceeds the JPEG EXIF size limit.");
+        var size = tiff.Length + 8;
         output.Write([255, 225, (byte)(size >> 8), (byte)size]);
         output.Write("Exif\0\0"u8);
         output.Write(tiff);
@@ -188,7 +190,16 @@ internal sealed class ExifEditor(byte[] bytes)
             var rotated = crop is null && plan.Perfect
                 ? plan.TransformCoefficients(original)
                 : JpegRotation.Encode(original, physical, 100, crop);
-            if (rotated.Length > length && offset + length != _data.Length)
+            // APP1 has a 16-bit length. Only the embedded preview may need a lower
+            // quality to fit alongside MakerNotes and other camera metadata.
+            const int maxTiff = ushort.MaxValue - 8;
+            var atEnd = offset + length == _data.Length;
+            var budget = atEnd ? maxTiff - offset : Math.Max(length, maxTiff - _data.Length);
+            for (var quality = 95; rotated.Length > budget && quality >= 5; quality -= 5)
+                rotated = JpegRotation.Encode(original, physical, quality, crop);
+            if (rotated.Length > budget)
+                throw new InvalidDataException("The rotated preview does not fit in the JPEG metadata.");
+            if (rotated.Length > length && !atEnd)
             {
                 Array.Clear(_data, offset, length);
                 offset = _data.Length;
